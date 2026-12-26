@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { db } from "@/lib/db";
+import { db, ensureDbReady } from "@/lib/db";
 import {
   attachSessionCookie,
   createSession,
@@ -33,6 +33,7 @@ export async function POST(req: Request) {
   const looksLikeEmail = identifier.includes("@");
 
   try {
+    await ensureDbReady();
     const user = await db.user.findUnique({
       where: looksLikeEmail
         ? { email: normalizeEmail(identifier) }

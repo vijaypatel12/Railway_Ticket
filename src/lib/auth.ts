@@ -1,7 +1,7 @@
 import crypto from "crypto";
 import { cookies } from "next/headers";
 import type { NextResponse } from "next/server";
-import { db } from "@/lib/db";
+import { db, ensureDbReady } from "@/lib/db";
 import type { SafeUser } from "@/lib/auth-schemas";
 
 /* ---------------------------------------------------------------------------
@@ -62,6 +62,7 @@ export function isSecureRequest(req: Request): boolean {
 }
 
 export async function createSession(userId: string): Promise<{ token: string; expiresAt: Date }> {
+  await ensureDbReady();
   const token = crypto.randomBytes(32).toString("base64url");
   const tokenHash = hashToken(token);
   const expiresAt = new Date(Date.now() + SESSION_MAX_AGE_SEC * 1000);
@@ -107,6 +108,7 @@ export async function getSessionUser(): Promise<SafeUser | null> {
   const token = cookieStore.get(SESSION_COOKIE)?.value;
   if (!token) return null;
 
+  await ensureDbReady();
   const tokenHash = hashToken(token);
   const session = await db.session.findUnique({
     where: { tokenHash },
@@ -128,6 +130,7 @@ export async function destroyCurrentSession(): Promise<void> {
   const token = cookieStore.get(SESSION_COOKIE)?.value;
   if (!token) return;
 
+  await ensureDbReady();
   const tokenHash = hashToken(token);
   await db.session.deleteMany({ where: { tokenHash } }).catch(() => undefined);
 }

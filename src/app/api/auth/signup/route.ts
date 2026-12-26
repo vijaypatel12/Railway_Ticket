@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { db } from "@/lib/db";
+import { Prisma } from "@prisma/client";
+import { db, ensureDbReady } from "@/lib/db";
 import {
   attachSessionCookie,
   createSession,
@@ -32,6 +33,7 @@ export async function POST(req: Request) {
   const { name, email, mobile, password } = parsed.data;
 
   try {
+    await ensureDbReady();
     const existing = await db.user.findFirst({
       where: {
         OR: [{ email }, { mobile }],
@@ -72,6 +74,12 @@ export async function POST(req: Request) {
     attachSessionCookie(res, token, expiresAt, isSecureRequest(req));
     return res;
   } catch (err) {
+    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
+      return NextResponse.json(
+        { error: "An account with this email or mobile number already exists. Please log in instead." },
+        { status: 409 }
+      );
+    }
     console.error("[auth/signup]", err);
     return NextResponse.json(
       { error: "Could not create your account right now. Please try again." },

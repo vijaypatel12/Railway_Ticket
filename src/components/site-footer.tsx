@@ -1,54 +1,67 @@
 "use client";
 
+import Link from "next/link";
 import { LogoMark } from "./site-header";
 
-export function SiteFooter({ onRunScenario }: { onRunScenario?: (scenario: "slow" | "error" | "ratelimit") => void }) {
+export function SiteFooter() {
   return (
     <footer className="mt-auto border-t border-border/60 bg-card/40">
-      <div className="mx-auto w-full max-w-6xl px-4 py-10 pb-[max(2.5rem,env(safe-area-inset-bottom))] sm:px-6">
-        <div className="grid gap-8 md:grid-cols-[1.2fr_1fr]">
+      <div className="mx-auto w-full max-w-7xl px-4 py-10 pb-[max(2.5rem,env(safe-area-inset-bottom))] sm:px-6">
+        <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr]">
           <div className="max-w-xl">
             <div className="mb-3 flex items-center gap-2.5">
               <LogoMark className="size-6" />
               <span className="font-display text-sm font-semibold">Book_Ticket_App</span>
             </div>
             <p className="text-[13px] leading-relaxed text-muted-foreground">
-              Book_Ticket_App is an independent AI route-optimisation platform. This build runs on
-              sandbox/mock or licensed read-only data; no live IRCTC inventory is transacted, and no
-              IRCTC affiliation is claimed.
+              Independent Indian Railways search, fare comparison, and same-train split-ticket
+              planner. No payments are collected here, no fake PNRs are generated, and no IRCTC
+              affiliation is claimed. Complete all actual bookings on the official IRCTC portal.
             </p>
           </div>
-          <nav className="flex flex-col gap-3 text-[13px]" aria-label="Footer">
-            <a href="#how-it-works" className="text-muted-foreground transition-colors hover:text-foreground">
-              How the agent thinks
-            </a>
+
+          <nav className="flex flex-col gap-2.5 text-[13px]" aria-label="Navigation">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              Platform
+            </p>
+            <Link href="/trains" className="text-muted-foreground transition-colors hover:text-foreground">
+              Search Trains &amp; Fares
+            </Link>
+            <Link href="/profile" className="text-muted-foreground transition-colors hover:text-foreground">
+              Dashboard &amp; Saved Trips
+            </Link>
+            <Link href="/#how-it-works" className="text-muted-foreground transition-colors hover:text-foreground">
+              How Split-Ticketing Works
+            </Link>
+            <Link href="/#faq" className="text-muted-foreground transition-colors hover:text-foreground">
+              FAQ
+            </Link>
+          </nav>
+
+          <nav className="flex flex-col gap-2.5 text-[13px]" aria-label="Booking">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              Authorized Booking
+            </p>
             <a
               href="https://www.irctc.co.in/nget/train-search"
               target="_blank"
               rel="noopener noreferrer"
-              className="text-muted-foreground transition-colors hover:text-foreground"
+              className="font-medium text-primary transition-colors hover:underline"
             >
-              Continue on IRCTC (external)
+              Book on Official IRCTC ↗
             </a>
-            {onRunScenario && (
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px] text-muted-foreground">
-                <span className="text-[10.5px] font-semibold uppercase tracking-wider text-muted-foreground/80">Demo scenarios</span>
-                <button type="button" onClick={() => onRunScenario("slow")} className="transition-colors hover:text-foreground hover:underline underline-offset-2">
-                  Slow stream
-                </button>
-                <button type="button" onClick={() => onRunScenario("error")} className="transition-colors hover:text-foreground hover:underline underline-offset-2">
-                  API error
-                </button>
-                <button type="button" onClick={() => onRunScenario("ratelimit")} className="transition-colors hover:text-foreground hover:underline underline-offset-2">
-                  Rate limit
-                </button>
-              </div>
-            )}
+            <Link href="/login" className="text-muted-foreground transition-colors hover:text-foreground">
+              Login
+            </Link>
+            <Link href="/signup" className="text-muted-foreground transition-colors hover:text-foreground">
+              Create Account
+            </Link>
           </nav>
         </div>
+
         <div className="mt-8 flex flex-wrap items-center justify-between gap-2 border-t border-border/50 pt-4 text-[11px] text-muted-foreground">
-          <span>Sandbox build · simulated availability · no payments, no PNR, no bookings</span>
-          <span className="font-mono">SEARCH · COMPARE · BOOK ON IRCTC</span>
+          <span>No payments processed · No fake PNRs · Authorized booking via irctc.co.in only</span>
+          <span className="font-mono">SEARCH · COMPARE · PLAN · BOOK ON IRCTC</span>
         </div>
       </div>
     </footer>

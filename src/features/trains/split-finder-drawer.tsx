@@ -378,9 +378,9 @@ export function SplitFinderDrawer({
                             <button
                               type="button"
                               onClick={() => onBookSplit(train, split, selectedClass)}
-                              className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-[#d85046] px-4 text-[12.5px] font-bold text-white shadow-sm hover:brightness-110"
+                              className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-[#114b9e] px-4 text-[12.5px] font-bold text-white shadow-sm hover:brightness-110 dark:bg-sky-600"
                             >
-                              Book Both Tickets ({fmtRupees(split.totalFare)})
+                              Plan Split &amp; Book ({fmtRupees(split.totalFare)})
                               <ArrowRight className="size-4" aria-hidden="true" />
                             </button>
                           </div>

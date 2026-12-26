@@ -51,5 +51,16 @@ export async function GET(req: NextRequest) {
     filterMode: parsed.data.filter,
   });
 
+  if (!data) {
+    return NextResponse.json(
+      {
+        code: "LIVE_API_NOT_CONFIGURED",
+        message:
+          "Live railway APIs are unavailable right now. Please configure IRCTC_API_KEY and RAILRADAR_API_KEY on the server, or retry shortly.",
+      },
+      { status: 503 }
+    );
+  }
+
   return NextResponse.json(data);
 }

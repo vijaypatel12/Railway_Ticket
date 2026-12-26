@@ -405,9 +405,9 @@ export function TrainCard({
             <button
               type="button"
               onClick={() => onBook(train)}
-              className="inline-flex items-center gap-1 rounded-full bg-[#d85046] px-3.5 py-1 text-[11.5px] font-bold text-white transition-all hover:brightness-110"
+              className="inline-flex items-center gap-1 rounded-full bg-[#114b9e] px-3.5 py-1 text-[11.5px] font-bold text-white transition-all hover:brightness-110 dark:bg-sky-600"
             >
-              Book Ticket
+              Plan &amp; Book
               <ChevronRight className="size-3.5" aria-hidden="true" />
             </button>
           )}

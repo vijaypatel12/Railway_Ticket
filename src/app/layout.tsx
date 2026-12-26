@@ -28,7 +28,7 @@ export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" data-scroll-behavior="smooth" suppressHydrationWarning>
       <body className="font-sans antialiased">
         {/* React 19 hoists these to <head>; fonts load with display=swap */}
         <link rel="preconnect" href="https://fonts.googleapis.com" />

@@ -8,14 +8,16 @@ datasource db {
 }
 
 model User {
-  id           String    @id @default(cuid())
+  id           String            @id @default(cuid())
   name         String
-  email        String    @unique
-  mobile       String    @unique
+  email        String            @unique
+  mobile       String            @unique
   passwordHash String
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
   sessions     Session[]
+  passengers   MasterPassenger[]
+  trips        SavedTrip[]
 }
 
 model Session {
@@ -27,4 +29,52 @@ model Session {
   createdAt DateTime @default(now())
 
   @@index([userId])
+}
+
+model MasterPassenger {
+  id              String   @id @default(cuid())
+  userId          String
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name            String
+  age             Int
+  gender          String
+  berthPreference String   @default("NO_PREF")
+  idType          String   @default("Aadhaar")
+  idLast4         String   @default("")
+  createdAt       DateTime @default(now())
+
+  @@index([userId])
+}
+
+model SavedTrip {
+  id             String   @id @default(cuid())
+  userId         String
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  trainNo        String
+  trainName      String
+  fromCode       String
+  fromName       String
+  boardingCode   String
+  boardingName   String
+  toCode         String
+  toName         String
+  journeyDate    String
+  departTime     String
+  arriveTime     String
+  travelClass    String
+  quota          String
+  isSplit        Boolean  @default(false)
+  splitSummary   String?
+  passengersJson String
+  contactMobile  String
+  contactEmail   String   @default("")
+  insuranceOpted Boolean  @default(false)
+  estimatedTotal Float
+  gstTotal       Float    @default(0)
+  status         String   @default("PLANNED")
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([userId])
+  @@index([userId, createdAt])
 }

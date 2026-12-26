@@ -611,9 +611,9 @@ export function TrainDetailDrawer({
                   <button
                     type="button"
                     onClick={() => onStartBooking(train, activeClass?.code)}
-                    className="flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-[#d85046] px-3 text-[13px] font-bold text-white shadow-sm transition-all hover:brightness-110"
+                    className="flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-[#114b9e] px-3 text-[13px] font-bold text-white shadow-sm transition-all hover:brightness-110 dark:bg-sky-600"
                   >
-                    Book Ticket (Add Passengers &amp; QR Pay)
+                    Plan Journey &amp; Book on IRCTC
                   </button>
                 )}
                 <a
@@ -643,7 +643,7 @@ export function TrainDetailDrawer({
                 </button>
               </div>
               <p className="mt-1.5 text-center text-[10.5px] text-muted-foreground">
-                In-app flow is a demo simulator (fake insurance &amp; demo PNR). Verify live fare on irctc.co.in.
+                Official ticket booking, payment &amp; PNR generation happen exclusively on irctc.co.in.
               </p>
             </div>
           </motion.div>

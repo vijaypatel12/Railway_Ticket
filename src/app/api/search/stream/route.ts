@@ -6,17 +6,15 @@ import {
   type TraceStep,
 } from "@/lib/api/train-backend";
 import { runLiveSplitAgent } from "@/lib/api/live-split-agent";
-import { buildStreamPlan } from "@/mocks/engine";
-import type { SearchResult, StreamEventName } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 /**
  * GET /api/search/stream?from=&to=&date=&class=&quota=&train=
- * Server-Sent Events: uses the live Python agent backend when reachable, and
- * automatically falls back to the built-in sandbox agent (src/mocks/engine.ts)
- * when the local backend at TRAIN_BACKEND_URL is offline.
+ * Server-Sent Events: Python backend when reachable, otherwise live
+ * RailRadar + irctc.dev split-ticket agent. Returns an honest error if
+ * neither live source is available (never emits fake inventory).
  */
 
 const encoder = new TextEncoder();
@@ -76,31 +74,24 @@ export async function GET(req: NextRequest) {
   const out = await backendSearch(params);
   if (!out.ok) {
     if (out.error.code === "BACKEND_OFFLINE") {
-      // Skip live call only for intentional footer demo scenarios (error/ratelimit)
-      if (!params.scenario) {
-        const live = await runLiveSplitAgent(params);
-        if (live) {
-          return eventStream(live.trace, req);
-        }
+      const live = await runLiveSplitAgent(params);
+      if (live) {
+        return eventStream(live.trace, req);
       }
-      const plan = buildStreamPlan(params);
-      const steps: TraceStep[] = plan.steps.map((s) => {
-        if (s.name === "done" && s.data && typeof s.data === "object" && "result" in s.data) {
-          const payload = s.data as { result: SearchResult };
-          return {
-            at: s.at,
-            name: s.name as StreamEventName,
+      return eventStream(
+        [
+          {
+            at: 0,
+            name: "error",
             data: {
-              result: {
-                ...payload.result,
-                stats: { ...payload.result.stats, dataSource: "demo" as const },
-              },
+              code: "LIVE_API_NOT_CONFIGURED",
+              message:
+                "Live railway APIs are not available right now. Please configure IRCTC_API_KEY and RAILRADAR_API_KEY on the server and try again.",
             },
-          };
-        }
-        return { at: s.at, name: s.name as StreamEventName, data: s.data };
-      });
-      return eventStream(steps, req);
+          },
+        ],
+        req
+      );
     }
     return eventStream([{ at: 0, name: "error", data: out.error }], req);
   }

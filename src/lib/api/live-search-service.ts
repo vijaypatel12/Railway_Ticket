@@ -10,7 +10,6 @@ import {
 } from "@/lib/rail-rules";
 import {
   fmtTime12,
-  searchCatalogTrains,
   type ClassFareDetail,
   type DateAvailabilitySlot,
   type ScheduleStopView,
@@ -209,7 +208,7 @@ function buildClassFaresFromLive(opts: {
     const rawStatus = parsedAvail
       ? parsedAvail.rawStatus
       : runsOnDate
-        ? "Tap for Live"
+        ? "Check Live"
         : "NOT RUN";
 
     return {
@@ -323,18 +322,13 @@ export async function searchLiveTrains(params: {
   date: string;
   quota: FullQuota;
   filterMode: "all" | "date";
-}): Promise<TrainSearchResponse> {
+}): Promise<TrainSearchResponse | null> {
   const from = params.from.trim().toUpperCase();
   const to = params.to.trim().toUpperCase();
   const { date, quota, filterMode } = params;
 
   if (!hasLiveApiKeys()) {
-    const demo = searchCatalogTrains(params);
-    return {
-      ...demo,
-      dataSource: "demo",
-      sourceSummary: "Demo catalogue (no API keys configured)",
-    };
+    return null;
   }
 
   // Primary: RailRadar (fast ~47ms)
@@ -436,12 +430,7 @@ export async function searchLiveTrains(params: {
         note: "Live API returned no direct trains for this pair.",
       };
     }
-    const demo = searchCatalogTrains(params);
-    return {
-      ...demo,
-      dataSource: "demo",
-      sourceSummary: "Fallback demo data (live APIs unreachable)",
-    };
+    return null;
   }
 
   // Deduplicate by trainNo (some upstream corridors list return/duplicate entries)

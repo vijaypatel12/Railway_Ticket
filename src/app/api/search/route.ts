@@ -1,13 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { backendSearch, paramsFromUrl } from "@/lib/api/train-backend";
 import { runLiveSplitAgent } from "@/lib/api/live-split-agent";
-import { computeSearch } from "@/mocks/engine";
 import { SearchParamsSchema } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-/* POST /api/search — Python backend -> live RailRadar+irctc.dev split agent -> mock fallback */
+/* POST /api/search — Python backend -> live RailRadar+irctc.dev split agent (no fake inventory) */
 export async function POST(req: NextRequest) {
   let raw: unknown;
   try {
@@ -27,14 +26,14 @@ export async function POST(req: NextRequest) {
     if (out.error.code === "BACKEND_OFFLINE") {
       const live = await runLiveSplitAgent(parsed.data);
       if (live) return NextResponse.json(live.result);
-      const mock = await computeSearch(parsed.data);
-      if (mock.result) {
-        return NextResponse.json({
-          ...mock.result,
-          stats: { ...mock.result.stats, dataSource: "demo" },
-        });
-      }
-      return NextResponse.json(mock.error, { status: mock.status });
+      return NextResponse.json(
+        {
+          code: "LIVE_API_NOT_CONFIGURED",
+          message:
+            "Live railway data is unavailable. Configure IRCTC_API_KEY and RAILRADAR_API_KEY on the server to run real split-ticket checks.",
+        },
+        { status: 503 }
+      );
     }
     return NextResponse.json(out.error, { status: out.status });
   }
@@ -48,14 +47,14 @@ export async function GET(req: NextRequest) {
     if (out.error.code === "BACKEND_OFFLINE") {
       const live = await runLiveSplitAgent(params);
       if (live) return NextResponse.json(live.result);
-      const mock = await computeSearch(params);
-      if (mock.result) {
-        return NextResponse.json({
-          ...mock.result,
-          stats: { ...mock.result.stats, dataSource: "demo" },
-        });
-      }
-      return NextResponse.json(mock.error, { status: mock.status });
+      return NextResponse.json(
+        {
+          code: "LIVE_API_NOT_CONFIGURED",
+          message:
+            "Live railway data is unavailable. Configure IRCTC_API_KEY and RAILRADAR_API_KEY on the server to run real split-ticket checks.",
+        },
+        { status: 503 }
+      );
     }
     return NextResponse.json(out.error, { status: out.status });
   }

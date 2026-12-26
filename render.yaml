@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: railway-ticket-app
+    runtime: node
+    plan: free
+    buildCommand: npm install && npx prisma generate && npx prisma db push --accept-data-loss && npm run build
+    startCommand: HOSTNAME=0.0.0.0 node .next/standalone/server.js
+    healthCheckPath: /
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        value: file:./dev.db
+      - key: IRCTC_API_KEY
+        sync: false
+      - key: RAILRADAR_API_KEY
+        sync: false

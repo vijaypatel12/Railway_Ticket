@@ -291,7 +291,7 @@ export async function runLiveSplitAgent(
         ? `Direct ${cls} ticket on ${trainNo} (${direct.trainName}) already shows CNF — book direct, no split needed.`
         : !anyLive
           ? "Live availability API rate-limit reached (10 req/min on irctc.dev free tier). Please wait ~30 seconds and search again."
-          : `Checked ${rankedJunctions.length} major junction${rankedJunctions.length === 1 ? "" : "s"} on ${trainNo} (${direct.trainName}) — neither returned confirmed split seats for ${date}. Try nearby dates or check all ${rr.trains.length} trains in the 'Search Trains & Fares' tab.`;
+          : `Checked ${rankedJunctions.length} major junction${rankedJunctions.length === 1 ? "" : "s"} on ${trainNo} (${direct.trainName}) — neither returned confirmed split seats for ${date}. Try nearby dates or check all ${rr.trains.length} trains on this route.`;
 
   const result: SearchResult = {
     direct,

@@ -25,7 +25,6 @@ type PhotoLayerProps = {
 
 function PhotoLayer({ name, src, className, style }: PhotoLayerProps) {
   return (
-    // eslint-disable-next-line @next/next/no-img-element -- decorative parallax layers, not content images
     <img
       {...(name ? { "data-dive": name } : {})}
       src={src}

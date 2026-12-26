@@ -1,3 +1,5 @@
+import { TRAIN_CATALOG } from "@/lib/train-catalog";
+
 /* Sandbox timetable. Minutes are absolute minutes from the train's origin-day
    midnight (values >= 1440 simply mean "next calendar day"). The mock engine
    derives every displayed time and day offset from these, so all data is
@@ -6,7 +8,7 @@
 export interface TrainStop {
   code: string;
   arrMin?: number;
-  depMin: number;
+  depMin?: number;
   haltMin: number;
 }
 
@@ -16,7 +18,11 @@ export interface Train {
   stops: TrainStop[];
 }
 
-export const TRAINS: Train[] = [
+/* The three hero runs stay first with their curated timings (matching the
+   preset scenarios and routes gallery), followed by every additional train
+   in TRAIN_CATALOG so all corridor pairs — including UP directions like
+   DR → NK — work in the offline sandbox agent. */
+const HERO_TRAINS: Train[] = [
   {
     trainNo: "12138",
     trainName: "Punjab Mail",
@@ -26,6 +32,7 @@ export const TRAINS: Train[] = [
       { code: "BSL", arrMin: 1595, depMin: 1605, haltMin: 10 }, // 02:35+1 / 02:45+1
       { code: "NK", arrMin: 1815, depMin: 1857, haltMin: 42 }, // 06:15+1 / 06:57+1
       { code: "KYN", arrMin: 2045, depMin: 2050, haltMin: 5 }, // 10:05+1 / 10:10+1
+      { code: "DR", arrMin: 2080, depMin: 2083, haltMin: 3 }, // 10:40+1 / 10:43+1
       { code: "CSMT", arrMin: 2100, haltMin: 0 }, // 11:00+1
     ],
   },
@@ -38,6 +45,7 @@ export const TRAINS: Train[] = [
       { code: "NK", arrMin: 1810, depMin: 1822, haltMin: 12 }, // 06:10+1 / 06:22+1
       { code: "KYN", arrMin: 2080, depMin: 2085, haltMin: 5 }, // 09:40+1 / 09:45+1
       { code: "TNA", arrMin: 2112, depMin: 2114, haltMin: 2 }, // 10:12+1 / 10:14+1
+      { code: "DR", arrMin: 2134, depMin: 2137, haltMin: 3 }, // 10:34+1 / 10:37+1
       { code: "CSMT", arrMin: 2155, haltMin: 0 }, // 10:55+1
     ],
   },
@@ -51,6 +59,22 @@ export const TRAINS: Train[] = [
       { code: "CSMT", arrMin: 695, haltMin: 0 }, // 11:35
     ],
   },
+];
+
+const HERO_IDS = new Set(HERO_TRAINS.map((t) => t.trainNo));
+
+export const TRAINS: Train[] = [
+  ...HERO_TRAINS,
+  ...TRAIN_CATALOG.filter((t) => !HERO_IDS.has(t.trainNo)).map((t) => ({
+    trainNo: t.trainNo,
+    trainName: t.trainName,
+    stops: t.stops.map(({ code, arrMin, depMin, haltMin }) => ({
+      code,
+      arrMin,
+      depMin,
+      haltMin,
+    })),
+  })),
 ];
 
 export function trainByNo(trainNo: string): Train | undefined {
@@ -69,11 +93,4 @@ export function stopIndex(train: Train, code: string): number {
   return train.stops.findIndex((s) => s.code === code);
 }
 
-export function toHM(minutes: number): string {
-  const m = ((minutes % 1440) + 1440) % 1440;
-  return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
-}
-
-export function dayOf(minutes: number): number {
-  return Math.floor(minutes / 1440);
-}
+export { toHM, dayOffset as dayOf } from "@/lib/format";

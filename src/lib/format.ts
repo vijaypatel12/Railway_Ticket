@@ -1,4 +1,12 @@
-import type { DirectOption, Leg, Quota, SearchParams, SplitOption } from "./types";
+import type { Availability, DirectOption, Leg, Quota, SearchParams, SplitOption } from "./types";
+
+/* Shared availability ranking (lower = better). */
+export const AVAILABILITY_RANK: Record<Availability, number> = {
+  CNF: 0,
+  RAC: 1,
+  WL: 2,
+  REGRET: 3,
+};
 
 /* Time / duration helpers. Times are "HH:MM" plus a day offset (0 = same day). */
 
@@ -90,6 +98,23 @@ export const QUOTA_LABELS: Record<Quota, { short: string; long: string }> = {
 
 export function quotaLabel(q?: Quota): { short: string; long: string } {
   return QUOTA_LABELS[q ?? "GN"];
+}
+
+/* ---- User display helpers ------------------------------------------------ */
+
+export function getFirstName(fullName: string): string {
+  return fullName.trim().split(/\s+/)[0] || fullName.trim();
+}
+
+export function getInitials(fullName: string): string {
+  return fullName
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((p) => p[0])
+    .slice(0, 2)
+    .join("")
+    .toUpperCase();
 }
 
 /* ---- Copy / share text --------------------------------------------------- */

@@ -1,9 +1,9 @@
 "use client";
 
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { ChevronDown, MapPin } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
-import { searchStations, type Station } from "@/data/stations";
+import { registerStations, searchStations, type Station } from "@/data/stations";
 import { cn } from "@/lib/utils";
 import { useStationCatalog } from "./use-station-catalog";
 
@@ -27,20 +27,57 @@ export function StationInput({
   const [focused, setFocused] = useState(false);
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
+  const [liveResults, setLiveResults] = useState<Station[]>([]);
 
   /* the backend's full station catalog; the curated list until it lands */
   const catalog = useStationCatalog();
 
+  /* Live RailRadar station search when typing >= 2 chars */
+  useEffect(() => {
+    const q = text.trim();
+    if (!open || q.length < 2) return;
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      fetch(`/api/stations/search?q=${encodeURIComponent(q)}`, { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((json: { stations?: Station[] } | null) => {
+          if (cancelled || !json?.stations?.length) return;
+          registerStations(json.stations);
+          setLiveResults(json.stations);
+        })
+        .catch(() => {
+          /* keep local catalog fallback silently */
+        });
+    }, 200);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [text, open]);
+
   const stationLabelStr = station ? `${station.name} (${station.code})` : "";
   /* while focused the user is typing; otherwise mirror the selected station */
   const display = focused || open ? text || stationLabelStr : stationLabelStr || text;
-  const options = searchStations(focused || open ? text : "", 7, catalog);
+  const options = useMemo(() => {
+    const local = searchStations(focused || open ? text : "", 7, catalog);
+    if (!open || text.trim().length < 2 || liveResults.length === 0) return local;
+    const merged: Station[] = [];
+    const seen = new Set<string>();
+    for (const s of [...liveResults, ...local]) {
+      const code = s.code.toUpperCase();
+      if (seen.has(code)) continue;
+      seen.add(code);
+      merged.push(s);
+      if (merged.length >= 9) break;
+    }
+    return merged;
+  }, [focused, open, text, catalog, liveResults]);
 
-  const select = (s: Station) => {
+  const select = (s: Station, refocus = true) => {
     onSelect(s);
     setText(`${s.name} (${s.code})`);
     setOpen(false);
-    inputRef.current?.focus();
+    if (refocus) inputRef.current?.focus();
   };
   const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (open || options.length > 0) {
@@ -70,7 +107,7 @@ export function StationInput({
       const top = options[0];
       const typed = text.trim().toLowerCase();
       if (typed === top.name.toLowerCase() || typed === top.code.toLowerCase()) {
-        select(top);
+        select(top, false);
         return;
       }
     }

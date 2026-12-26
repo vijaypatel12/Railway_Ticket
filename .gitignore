@@ -54,5 +54,7 @@ server.log
 # Skills directory
 /skills/
 /db/*.db
+/prisma/*.db
+/prisma/*.db-journal
 /upload/*
 /.zscripts/dev.pid

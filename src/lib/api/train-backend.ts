@@ -1,4 +1,5 @@
-import { dayOffset, toHM } from "@/lib/format";
+import { AVAILABILITY_RANK, addDaysISO, dayOffset, toHM } from "@/lib/format";
+import { toBackendCode, toDisplayCode } from "@/lib/station-catalog";
 import type {
   Availability,
   DirectOption,
@@ -117,17 +118,7 @@ function quotaToBackend(quota: Quota | undefined): "GENERAL" | "TATKAL" {
   return quota === "TQ" ? "TATKAL" : "GENERAL";
 }
 
-/* The railway feed files Thane as THN; this UI knows it as TNA. Keep every
-   station code the two sides spell differently in one place. */
-const TO_BACKEND: Record<string, string> = { TNA: "THN" };
-const TO_DISPLAY: Record<string, string> = { THN: "TNA" };
-
-const backendCode = (code: string) => TO_BACKEND[code] ?? code;
-const displayCode = (code: string) => TO_DISPLAY[code] ?? code;
-
 /* ---- response mapping ---------------------------------------------------- */
-
-const RANK: Record<Availability, number> = { CNF: 0, RAC: 1, WL: 2, REGRET: 3 };
 
 function availabilityOf(quote: BackendQuote): { status: Availability; count?: number } {
   switch (quote.status) {
@@ -146,8 +137,8 @@ function toLeg(leg: BackendLeg): Leg {
   const { status, count } = availabilityOf(leg.quote);
   return {
     trainNo: leg.train_no,
-    from: displayCode(leg.from_code),
-    to: displayCode(leg.to_code),
+    from: toDisplayCode(leg.from_code),
+    to: toDisplayCode(leg.to_code),
     departTime: toHM(leg.departure_min),
     departDayOffset: dayOffset(leg.departure_min),
     arriveTime: toHM(leg.arrival_min),
@@ -214,8 +205,8 @@ function toSearchResult(body: BackendResponse, params: SearchParams): SearchResu
     .map(toSplit)
     .sort(
       (a, b) =>
-        Math.max(RANK[a.legs[0].status], RANK[a.legs[1].status]) -
-          Math.max(RANK[b.legs[0].status], RANK[b.legs[1].status]) ||
+        Math.max(AVAILABILITY_RANK[a.legs[0].status], AVAILABILITY_RANK[a.legs[1].status]) -
+          Math.max(AVAILABILITY_RANK[b.legs[0].status], AVAILABILITY_RANK[b.legs[1].status]) ||
         a.totalFare - b.totalFare ||
         a.junction.haltMin - b.junction.haltMin
     );
@@ -251,15 +242,13 @@ function toSearchResult(body: BackendResponse, params: SearchParams): SearchResu
       result.rejections[0] ??
       "No quota junction on this route has bookable seats for this date.";
 
-  // Naive coverage: one probe per station pair on the run. The agent only
-  // probes the quota junctions it kept, which is what the call budget compares.
-  const naivePairs = Math.max(1, Math.round((stops * (stops - 1)) / 2));
-
+  // Keep naiveCalls consistent with the route_graph_loaded stop count emitted
+  // during streaming so the call-budget meter never jumps suddenly on DONE.
   return {
     direct,
     splits,
     stats: {
-      naiveCalls: Math.max(naivePairs, result.stats.live_probes),
+      naiveCalls: Math.max(stops, result.stats.live_probes),
       liveCalls: result.stats.live_probes,
       skipped: Math.max(0, stops - candidates.size),
       cacheHit: result.stats.cache_hits > 0,
@@ -274,15 +263,6 @@ function toSearchResult(body: BackendResponse, params: SearchParams): SearchResu
           nearby: [],
         },
   };
-}
-
-function addDaysISO(iso: string, days: number): string {
-  const [y, m, d] = iso.split("-").map(Number);
-  const dt = new Date(y, (m ?? 1) - 1, d ?? 1);
-  dt.setDate(dt.getDate() + days);
-  const mm = String(dt.getMonth() + 1).padStart(2, "0");
-  const dd = String(dt.getDate()).padStart(2, "0");
-  return `${dt.getFullYear()}-${mm}-${dd}`;
 }
 
 /* ---- error helpers ------------------------------------------------------- */
@@ -357,8 +337,8 @@ export async function backendSearch(params: SearchParams): Promise<BackendOutcom
       cache: "no-store",
       signal: AbortSignal.timeout(90_000),
       body: JSON.stringify({
-        from_code: backendCode(params.from),
-        to_code: backendCode(params.to),
+        from_code: toBackendCode(params.from),
+        to_code: toBackendCode(params.to),
         travel_date: params.date,
         travel_class: params.class,
         quota: quotaToBackend(params.quota),
@@ -369,7 +349,7 @@ export async function backendSearch(params: SearchParams): Promise<BackendOutcom
     return fail(
       502,
       "BACKEND_OFFLINE",
-      `The agent backend at ${BACKEND_BASE} is not reachable. Start it in Train_Project with "uv run train-project-api", then search again.`
+      `The agent backend at ${BACKEND_BASE} is not reachable. Start it in Train_Project with ".venv/bin/python -m train_project.api" (or ".venv\\Scripts\\python.exe -m train_project.api" on Windows), then search again.`
     );
   }
 
@@ -441,7 +421,7 @@ export function buildTraceEvents(result: SearchResult, body: BackendResponse): T
 
   for (const split of result.splits) {
     const [leg1, leg2] = split.legs;
-    const worst = RANK[leg1.status] >= RANK[leg2.status] ? leg1 : leg2;
+    const worst = AVAILABILITY_RANK[leg1.status] >= AVAILABILITY_RANK[leg2.status] ? leg1 : leg2;
     push("probe_started", { station: split.junction.code }, 90);
     push("probe_result", {
       station: split.junction.code,

@@ -5,15 +5,18 @@ import {
   paramsFromUrl,
   type TraceStep,
 } from "@/lib/api/train-backend";
+import { runLiveSplitAgent } from "@/lib/api/live-split-agent";
+import { buildStreamPlan } from "@/mocks/engine";
+import type { SearchResult, StreamEventName } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 /**
  * GET /api/search/stream?from=&to=&date=&class=&quota=&train=
- * Server-Sent Events, emitted from a real run of the Python agent backend:
- *   direct_check | route_graph_loaded | quota_filter | probe_started |
- *   probe_result | pair_match | done | error
+ * Server-Sent Events: uses the live Python agent backend when reachable, and
+ * automatically falls back to the built-in sandbox agent (src/mocks/engine.ts)
+ * when the local backend at TRAIN_BACKEND_URL is offline.
  */
 
 const encoder = new TextEncoder();
@@ -72,6 +75,33 @@ export async function GET(req: NextRequest) {
 
   const out = await backendSearch(params);
   if (!out.ok) {
+    if (out.error.code === "BACKEND_OFFLINE") {
+      // Skip live call only for intentional footer demo scenarios (error/ratelimit)
+      if (!params.scenario) {
+        const live = await runLiveSplitAgent(params);
+        if (live) {
+          return eventStream(live.trace, req);
+        }
+      }
+      const plan = buildStreamPlan(params);
+      const steps: TraceStep[] = plan.steps.map((s) => {
+        if (s.name === "done" && s.data && typeof s.data === "object" && "result" in s.data) {
+          const payload = s.data as { result: SearchResult };
+          return {
+            at: s.at,
+            name: s.name as StreamEventName,
+            data: {
+              result: {
+                ...payload.result,
+                stats: { ...payload.result.stats, dataSource: "demo" as const },
+              },
+            },
+          };
+        }
+        return { at: s.at, name: s.name as StreamEventName, data: s.data };
+      });
+      return eventStream(steps, req);
+    }
     return eventStream([{ at: 0, name: "error", data: out.error }], req);
   }
 

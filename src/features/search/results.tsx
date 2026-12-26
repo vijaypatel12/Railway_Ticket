@@ -7,7 +7,7 @@ import { DirectCard } from "./direct-card";
 import { SplitCard } from "./split-card";
 import { NoSplitState } from "./no-split-state";
 import { stationByCode } from "@/data/stations";
-import { CLASS_LABELS, fmtDate, quotaLabel } from "@/lib/format";
+import { AVAILABILITY_RANK, CLASS_LABELS, fmtDate, quotaLabel } from "@/lib/format";
 import type { SearchParams, SplitOption } from "@/lib/types";
 import type { SplitSearch } from "./use-split-search";
 import { cn } from "@/lib/utils";
@@ -20,8 +20,6 @@ const SORTS: { key: SortKey; label: string }[] = [
   { key: "most-confirmed", label: "Most confirmed" },
 ];
 
-const RANK: Record<string, number> = { CNF: 0, RAC: 1, WL: 2, REGRET: 3 };
-
 function sortSplits(splits: SplitOption[], key: SortKey): SplitOption[] {
   const arr = [...splits];
   switch (key) {
@@ -31,8 +29,8 @@ function sortSplits(splits: SplitOption[], key: SortKey): SplitOption[] {
       return arr.sort((a, b) => a.junction.haltMin - b.junction.haltMin || a.totalFare - b.totalFare);
     case "most-confirmed":
       return arr.sort((a, b) => {
-        const ra = Math.max(RANK[a.legs[0].status], RANK[a.legs[1].status]);
-        const rb = Math.max(RANK[b.legs[0].status], RANK[b.legs[1].status]);
+        const ra = Math.max(AVAILABILITY_RANK[a.legs[0].status], AVAILABILITY_RANK[a.legs[1].status]);
+        const rb = Math.max(AVAILABILITY_RANK[b.legs[0].status], AVAILABILITY_RANK[b.legs[1].status]);
         return ra - rb || a.totalFare - b.totalFare;
       });
   }
@@ -112,10 +110,10 @@ export function ResultsSection({
         )}
       </AnimatePresence>
 
-      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.12fr)]">
-        <div className="xl:sticky xl:top-20">
+      <div className="space-y-5">
+        <div>
           <DirectCard direct={result.direct} params={params} available={directAvailable} delay={0.05} />
-          <p className="mt-3 hidden px-1 text-[11.5px] leading-relaxed text-muted-foreground xl:block">
+          <p className="mt-2 px-1 text-[11.5px] leading-relaxed text-muted-foreground">
             The agent always checks the direct ticket first — splits only matter when this one is
             waitlisted or closed.
           </p>
@@ -138,7 +136,7 @@ export function ResultsSection({
                   className={cn(
                     "relative rounded-full border px-3.5 py-1.5 text-[12.5px] font-medium transition-colors",
                     sort === s.key
-                      ? "border-border bg-card text-foreground shadow-sm"
+                      ? "border-transparent text-foreground"
                       : "border-border/50 bg-transparent text-muted-foreground hover:border-border hover:text-foreground"
                   )}
                 >

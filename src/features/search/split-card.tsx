@@ -34,9 +34,9 @@ function MiniTimeline({ split }: { split: SplitOption }) {
       />
 
       {[
-        { x: 14, anchor: "start", overrideDark: true, code: l1.from, time: fmtTimeWithDay(l1.departTime, l1.departDayOffset), r: 5 },
-        { x: 160, anchor: "middle", overrideDark: false, code: l1.to, time: `${l1.arriveTime}${l1.arriveDayOffset ? ` +${l1.arriveDayOffset}` : ""}`, r: 6.5 },
-        { x: 306, anchor: "end", overrideDark: true, code: l2.to, time: fmtTimeWithDay(l2.arriveTime, l2.arriveDayOffset), r: 5 },
+        { x: 14, anchor: "start" as const, overrideDark: true, code: l1.from, time: fmtTimeWithDay(l1.departTime, l1.departDayOffset), r: 5 },
+        { x: 160, anchor: "middle" as const, overrideDark: false, code: l1.to, time: `${l1.arriveTime}${l1.arriveDayOffset ? ` +${l1.arriveDayOffset}` : ""}`, r: 6.5 },
+        { x: 306, anchor: "end" as const, overrideDark: true, code: l2.to, time: fmtTimeWithDay(l2.arriveTime, l2.arriveDayOffset), r: 5 },
       ].map((n) => (
         <g key={n.code + n.x}>
           <circle

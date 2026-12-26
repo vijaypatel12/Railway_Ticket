@@ -1,4 +1,5 @@
 import { stationByCode } from "@/data/stations";
+import { AVAILABILITY_RANK, addDaysISO } from "@/lib/format";
 import type { Availability, Quota, SearchApiError, SearchResult, TravelClass, Leg, SplitOption } from "@/lib/types";
 import { findTrainServing, stopIndex, toHM, dayOf, TRAINS, type Train } from "./timetable";
 
@@ -42,7 +43,7 @@ interface RouteScenario {
   directFareSL: number;
   junctions: JunctionSpec[];
   reasonNoSplit?: string;
-  nearby?: { code: string; name: string; note: string }[];
+  nearby?: { code: string; name: string; note: string; replace: "from" | "to" }[];
 }
 
 const REG: LegSpec = { status: "REGRET" };
@@ -202,18 +203,23 @@ function genericScenario(train: Train, from: string, to: string, params: { date:
   const middle = train.stops.slice(i + 1, j);
   const h = hash(`${from}-${to}-${params.date}-${params.class}`);
   const lucky = h % 2 === 0 && middle.length > 0;
-  const luckyIdx = lucky ? Math.floor(middle.length / 2) : -1;
+  // Keep at most 3 major intermediate stops so the call-budget meter shows smart pruning
+  const picked = middle.filter((_, idx) => idx === Math.floor(middle.length / 2) || (middle.length >= 4 && (idx === 1 || idx === middle.length - 2))).slice(0, 3);
+  const effectiveJunctions = picked.length > 0 ? picked : middle.slice(0, 2);
+  const luckyIdx = lucky ? Math.floor(effectiveJunctions.length / 2) : -1;
 
   const durationSL = (a: number, b: number) => Math.round(Math.max(60, (b - a) * 0.5));
-  const stopsCount = 6 + (h % 23); // plausible "downstream stops indexed" figure
+  const stopsCount = Math.max(middle.length + 1, 10 + (h % 20)); // plausible "downstream stops indexed" figure
+  const depAt = (idx: number) => train.stops[idx].depMin ?? train.stops[idx].arrMin ?? 0;
 
   return {
     naiveCalls: stopsCount,
     direct: { [params.class]: { status: "WL", count: 5 + (h % 45) } } as Partial<Record<TravelClass, LegSpec>> as Record<TravelClass, LegSpec>,
-    directFareSL: durationSL(train.stops[i].depMin, (train.stops[j].arrMin ?? train.stops[j].depMin)),
-    junctions: middle.map((stop, idx) => {
-      const leg1SL = durationSL(train.stops[i].depMin, stop.arrMin ?? stop.depMin) + 30;
-      const leg2SL = durationSL(stop.depMin, train.stops[j].arrMin ?? train.stops[j].depMin) + 30;
+    directFareSL: durationSL(depAt(i), train.stops[j].arrMin ?? depAt(j)),
+    junctions: effectiveJunctions.map((stop, idx) => {
+      const sDep = stop.depMin ?? stop.arrMin ?? 0;
+      const leg1SL = durationSL(depAt(i), stop.arrMin ?? sDep) + 30;
+      const leg2SL = durationSL(sDep, train.stops[j].arrMin ?? depAt(j)) + 30;
       if (idx === luckyIdx) {
         return { code: stop.code, legs: { [params.class]: [{ status: "CNF" }, { status: "CNF" }] } as Partial<Record<TravelClass, [LegSpec, LegSpec]>>, legFaresSL: [leg1SL, leg2SL] };
       }
@@ -225,10 +231,8 @@ function genericScenario(train: Train, from: string, to: string, params: { date:
 
 /* ---- Availability helpers ------------------------------------------------ */
 
-const RANK: Record<Availability, number> = { CNF: 0, RAC: 1, WL: 2, REGRET: 3 };
-
 function worst(a: LegSpec, b: LegSpec): LegSpec {
-  const w = RANK[a.status] >= RANK[b.status] ? a : b;
+  const w = AVAILABILITY_RANK[a.status] >= AVAILABILITY_RANK[b.status] ? a : b;
   return w;
 }
 
@@ -321,7 +325,7 @@ export function resolveSearch(params: ResolvedSearch["params"]): { ok: true; sea
       status: 404,
       error: {
         code: "NO_COVERAGE",
-        message: `The sandbox timetable does not cover ${from} → ${to}. Try a preset route, or a pair on the 12138 / 12106 / 11077 runs.`,
+        message: `The sandbox timetable does not cover ${from} → ${to}. Try a preset route or another station pair served by our sandbox corridor trains.`,
       },
     };
   }
@@ -333,8 +337,8 @@ export function resolveSearch(params: ResolvedSearch["params"]): { ok: true; sea
 function buildLeg(train: Train, fromCode: string, toCode: string, spec: LegSpec, fareSL: number, cls: TravelClass, quota: Quota): Leg {
   const i = stopIndex(train, fromCode);
   const j = stopIndex(train, toCode);
-  const dep = train.stops[i].depMin;
-  const arr = train.stops[j].arrMin ?? train.stops[j].depMin;
+  const dep = train.stops[i].depMin ?? train.stops[i].arrMin ?? 0;
+  const arr = train.stops[j].arrMin ?? train.stops[j].depMin ?? 0;
   return {
     trainNo: train.trainNo,
     from: fromCode,
@@ -356,15 +360,18 @@ function buildResult(search: ResolvedSearch, elapsedMs: number): SearchResult {
   const fromI = stopIndex(train, params.from);
   const toJ = stopIndex(train, params.to);
 
+  const fromDep = train.stops[fromI].depMin ?? train.stops[fromI].arrMin ?? 0;
+  const toArr = train.stops[toJ].arrMin ?? train.stops[toJ].depMin ?? 0;
+
   const direct = {
     trainNo: train.trainNo,
     trainName: train.trainName,
     ...scenario.direct[cls],
     fare: classFare(scenario.directFareSL, cls, quota),
-    departTime: toHM(train.stops[fromI].depMin),
-    departDayOffset: dayOf(train.stops[fromI].depMin),
-    arriveTime: toHM(train.stops[toJ].arrMin ?? train.stops[toJ].depMin),
-    arriveDayOffset: dayOf(train.stops[toJ].arrMin ?? train.stops[toJ].depMin),
+    departTime: toHM(fromDep),
+    departDayOffset: dayOf(fromDep),
+    arriveTime: toHM(toArr),
+    arriveDayOffset: dayOf(toArr),
   };
 
   const splits: SplitOption[] = [];
@@ -377,7 +384,7 @@ function buildResult(search: ResolvedSearch, elapsedMs: number): SearchResult {
     const [l1spec, l2spec] = jn.legs[cls] ?? [REG, REG];
     probes++;
     const pairStatus = worst(l1spec, l2spec);
-    if (RANK[pairStatus.status] <= RANK.RAC) {
+    if (AVAILABILITY_RANK[pairStatus.status] <= AVAILABILITY_RANK.RAC) {
       const leg1 = buildLeg(train, params.from, jn.code, l1spec, jn.legFaresSL[0], cls, quota);
       const leg2 = buildLeg(train, jn.code, params.to, l2spec, jn.legFaresSL[1], cls, quota);
       const jStop = train.stops[stopIndex(train, jn.code)];
@@ -391,15 +398,21 @@ function buildResult(search: ResolvedSearch, elapsedMs: number): SearchResult {
           haltMin: jStop.haltMin,
         },
         totalFare: leg1.fare + leg2.fare,
-        totalDurationMin: (train.stops[toJ].arrMin ?? train.stops[toJ].depMin) - train.stops[fromI].depMin,
+        totalDurationMin: toArr - fromDep,
         fetchedAt: new Date().toISOString(),
       });
     }
   }
 
   splits.sort((a, b) => {
-    const ra = RANK[a.legs[0].status] >= RANK[a.legs[1].status] ? RANK[a.legs[0].status] : RANK[a.legs[1].status];
-    const rb = RANK[b.legs[0].status] >= RANK[b.legs[1].status] ? RANK[b.legs[0].status] : RANK[b.legs[1].status];
+    const ra =
+      AVAILABILITY_RANK[a.legs[0].status] >= AVAILABILITY_RANK[a.legs[1].status]
+        ? AVAILABILITY_RANK[a.legs[0].status]
+        : AVAILABILITY_RANK[a.legs[1].status];
+    const rb =
+      AVAILABILITY_RANK[b.legs[0].status] >= AVAILABILITY_RANK[b.legs[1].status]
+        ? AVAILABILITY_RANK[b.legs[0].status]
+        : AVAILABILITY_RANK[b.legs[1].status];
     return ra - rb || a.totalFare - b.totalFare || a.junction.haltMin - b.junction.haltMin;
   });
 
@@ -421,7 +434,7 @@ function buildResult(search: ResolvedSearch, elapsedMs: number): SearchResult {
     stats: {
       naiveCalls: scenario.naiveCalls,
       liveCalls: 1 + probes,
-      skipped: scenario.naiveCalls - candidates,
+      skipped: Math.max(0, scenario.naiveCalls - candidates),
       cacheHit: false,
       elapsedMs,
     },
@@ -429,19 +442,12 @@ function buildResult(search: ResolvedSearch, elapsedMs: number): SearchResult {
     alternatives:
       splits.length === 0
         ? {
-            dates: [1, 2, 3].map((d) => addDays(params.date, d)),
+            dates: [1, 2, 3].map((d) => addDaysISO(params.date, d)),
             nearby: scenario.nearby ?? [],
           }
         : undefined,
   };
   return result;
-}
-
-function addDays(iso: string, days: number): string {
-  const [y, m, d] = iso.split("-").map(Number);
-  const dt = new Date(y, (m ?? 1) - 1, d ?? 1);
-  dt.setDate(dt.getDate() + days);
-  return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`;
 }
 
 /* ---- Cache + rate limiter (module state, honest and tiny) ---------------- */
@@ -511,7 +517,7 @@ export function buildStreamPlan(params: ResolvedSearch["params"]): StreamPlan {
     push("route_graph_loaded", { stops: scenario.naiveCalls });
     push("quota_filter", {
       candidates: scenario.junctions.map((j) => ({ code: j.code, name: stationByCode(j.code)?.name ?? j.code })),
-      skipped: scenario.naiveCalls - scenario.junctions.length,
+      skipped: Math.max(0, scenario.naiveCalls - scenario.junctions.length),
     });
     for (const jn of scenario.junctions) {
       const [l1, l2] = jn.legs[cls] ?? [REG, REG];
@@ -554,7 +560,7 @@ export function buildStreamPlan(params: ResolvedSearch["params"]): StreamPlan {
     name: "quota_filter",
     data: {
       candidates: scenario.junctions.map((j) => ({ code: j.code, name: stationByCode(j.code)?.name ?? j.code })),
-      skipped: scenario.naiveCalls - scenario.junctions.length,
+      skipped: Math.max(0, scenario.naiveCalls - scenario.junctions.length),
     },
   });
 
@@ -606,6 +612,7 @@ export async function computeSearch(params: ResolvedSearch["params"]): Promise<{
   const now = Date.now();
   if (cached && now - cached.at < CACHE_TTL_MS) {
     return {
+      status: 200,
       result: {
         ...cached.result,
         stats: { ...cached.result.stats, cacheHit: true, liveCalls: 0, elapsedMs: 480, cacheAgeMs: now - cached.at },
@@ -614,5 +621,5 @@ export async function computeSearch(params: ResolvedSearch["params"]): Promise<{
   }
   const result = buildResult(resolved.search, 560);
   cache.set(key, { result, at: now });
-  return { result };
+  return { status: 200, result };
 }

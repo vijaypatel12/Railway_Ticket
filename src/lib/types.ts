@@ -98,6 +98,20 @@ export type Quota = z.infer<typeof QuotaSchema>;
 export const ScenarioSchema = z.enum(["slow", "error", "ratelimit"]);
 export type Scenario = z.infer<typeof ScenarioSchema>;
 
+export const SearchParamsSchema = z.object({
+  from: z.string().trim().min(1, { error: "Origin station is required." }).transform((v) => v.toUpperCase()),
+  to: z.string().trim().min(1, { error: "Destination station is required." }).transform((v) => v.toUpperCase()),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, { error: "Date must be in YYYY-MM-DD format." }),
+  class: TravelClassSchema.default("SL"),
+  quota: QuotaSchema.optional().default("GN"),
+  train: z
+    .string()
+    .trim()
+    .regex(/^\d{1,5}$/, { error: "Train number must be 1–5 digits." })
+    .optional(),
+  scenario: ScenarioSchema.optional(),
+});
+
 export interface SearchParams {
   from: string; // station code, e.g. "BPL"
   to: string; // station code, e.g. "CSMT"

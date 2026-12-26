@@ -15,6 +15,7 @@ import {
 import { cn } from "@/lib/utils";
 import { availabilityLabel } from "@/lib/format";
 import { stationByCode } from "@/data/stations";
+import { useElapsedMs } from "@/hooks/use-elapsed-ms";
 import { StatusBadge } from "./status-badge";
 import type { SplitSearch } from "./use-split-search";
 import type { ProbeResultPayload, StreamEvent } from "@/lib/types";
@@ -44,18 +45,6 @@ function useAnimatedNumber(target: number, duration = 650) {
   }, [target, duration, reduced]);
 
   return val;
-}
-
-function useElapsedMs(startedAt: number | null, running: boolean, finalMs?: number) {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    if (!running) return;
-    const id = setInterval(() => setNow(Date.now()), 120);
-    return () => clearInterval(id);
-  }, [running]);
-  if (startedAt == null) return 0;
-  if (running) return now - startedAt;
-  return finalMs ?? now - startedAt;
 }
 
 /* ---- event -> narration for the ARIA live region --------------------------- */
@@ -241,13 +230,30 @@ export function AgentTrace({ search }: { search: SplitSearch }) {
   const lastEvent = events[events.length - 1];
 
   const probeState = useMemo(() => {
-    const map = new Map<string, "pending" | "probing" | ProbeResultPayload>();
+    const map = new Map<string, { name: string; state: "pending" | "probing" | ProbeResultPayload }>();
     if (quotaFilter) {
-      for (const c of quotaFilter.payload.candidates) map.set(c.code, "pending");
+      for (const c of quotaFilter.payload.candidates) {
+        map.set(c.code, {
+          name: c.name || stationByCode(c.code)?.name || c.code,
+          state: "pending",
+        });
+      }
     }
     for (const ev of events) {
-      if (ev.type === "probe_started") map.set(ev.payload.station, "probing");
-      if (ev.type === "probe_result") map.set(ev.payload.station, ev.payload);
+      if (ev.type === "probe_started") {
+        const prev = map.get(ev.payload.station);
+        map.set(ev.payload.station, {
+          name: prev?.name ?? stationByCode(ev.payload.station)?.name ?? ev.payload.station,
+          state: "probing",
+        });
+      }
+      if (ev.type === "probe_result") {
+        const prev = map.get(ev.payload.station);
+        map.set(ev.payload.station, {
+          name: prev?.name ?? stationByCode(ev.payload.station)?.name ?? ev.payload.station,
+          state: ev.payload,
+        });
+      }
     }
     return map;
   }, [events, quotaFilter]);
@@ -394,12 +400,12 @@ export function AgentTrace({ search }: { search: SplitSearch }) {
                   title={`Availability probes${phase === "streaming" ? " — running" : ""}`}
                 >
                   <div className="space-y-1.5">
-                    {[...probeState.entries()].map(([code, state]) => (
+                    {[...probeState.entries()].map(([code, entry]) => (
                       <ProbeChip
                         key={code}
                         code={code}
-                        name={stationByCode(code)?.name ?? code}
-                        state={state}
+                        name={entry.name}
+                        state={entry.state}
                       />
                     ))}
                   </div>

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { db } from "@/lib/db";
+import { db, ensureDbReady } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth";
 
 export const runtime = "nodejs";
@@ -37,14 +37,41 @@ const CreateTripSchema = z.object({
   estimatedTotal: z.number().nonnegative(),
   gstTotal: z.number().nonnegative().default(0),
   status: z
-    .enum(["PLANNED", "DEMO_BOOKED", "REDIRECTED_TO_IRCTC", "ARCHIVED"])
+    .enum([
+      "PLANNED",
+      "DEMO_BOOKED",
+      "DEMO_CANCELLED",
+      "REDIRECTED_TO_IRCTC",
+      "ARCHIVED",
+    ])
     .default("PLANNED"),
 });
 
 const PatchTripSchema = z.object({
   id: z.string().trim().min(1),
-  status: z.enum(["PLANNED", "DEMO_BOOKED", "REDIRECTED_TO_IRCTC", "ARCHIVED"]),
+  status: z.enum([
+    "PLANNED",
+    "DEMO_BOOKED",
+    "DEMO_CANCELLED",
+    "REDIRECTED_TO_IRCTC",
+    "ARCHIVED",
+  ]),
+  cancelReason: z.string().max(240).optional(),
 });
+
+function computeDemoCancellationCharge(travelClass: string, paxCount: number, total: number): number {
+  const perPaxSlab =
+    travelClass === "1A"
+      ? 240
+      : travelClass === "2A"
+        ? 200
+        : travelClass === "3A" || travelClass === "3E" || travelClass === "CC" || travelClass === "EC"
+          ? 180
+          : travelClass === "SL"
+            ? 120
+            : 60;
+  return Math.min(Math.round(total), perPaxSlab * Math.max(1, paxCount));
+}
 
 export async function GET() {
   const user = await getSessionUser();
@@ -52,6 +79,7 @@ export async function GET() {
     return NextResponse.json({ error: "Authentication required." }, { status: 401 });
   }
 
+  await ensureDbReady();
   const trips = await db.savedTrip.findMany({
     where: { userId: user.id },
     orderBy: { createdAt: "desc" },
@@ -95,6 +123,7 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  await ensureDbReady();
   const d = parsed.data;
   const trip = await db.savedTrip.create({
     data: {
@@ -124,6 +153,27 @@ export async function POST(req: NextRequest) {
     },
   });
 
+  if (d.status === "DEMO_BOOKED") {
+    const refMatch = d.splitSummary?.match(/DEMO-[A-Z0-9-]+/);
+    await db.transactionRecord.create({
+      data: {
+        userId: user.id,
+        tripId: trip.id,
+        type: "BOOKING_PAYMENT",
+        refNo: refMatch?.[0] ?? `DEMO-TXN-${Math.floor(100000 + Math.random() * 899999)}`,
+        title: `${d.trainNo} · ${d.trainName} (${d.travelClass})`,
+        subtitle: `${d.boardingCode} → ${d.toCode} · ${d.journeyDate} · ${d.passengers.length} pax`,
+        amount: d.estimatedTotal,
+        status: "SUCCESS_DEMO",
+        metaJson: JSON.stringify({
+          isSplit: d.isSplit,
+          quota: d.quota,
+          gstTotal: d.gstTotal,
+        }),
+      },
+    });
+  }
+
   return NextResponse.json(
     { trip: { ...trip, passengers: d.passengers } },
     { status: 201 }
@@ -148,16 +198,86 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ error: "Invalid update payload." }, { status: 400 });
   }
 
-  const updated = await db.savedTrip.updateMany({
+  await ensureDbReady();
+  const existing = await db.savedTrip.findFirst({
     where: { id: parsed.data.id, userId: user.id },
-    data: { status: parsed.data.status },
   });
 
-  if (updated.count === 0) {
+  if (!existing) {
     return NextResponse.json({ error: "Trip not found." }, { status: 404 });
   }
 
-  return NextResponse.json({ ok: true });
+  const updated = await db.savedTrip.update({
+    where: { id: existing.id },
+    data: { status: parsed.data.status },
+  });
+
+  let refundTransaction: Record<string, unknown> | null = null;
+  if (parsed.data.status === "DEMO_CANCELLED" && existing.status !== "DEMO_CANCELLED") {
+    let paxCount = 1;
+    try {
+      const list = JSON.parse(existing.passengersJson);
+      if (Array.isArray(list) && list.length > 0) paxCount = list.length;
+    } catch {
+      paxCount = 1;
+    }
+    const deduction = computeDemoCancellationCharge(
+      existing.travelClass,
+      paxCount,
+      existing.estimatedTotal
+    );
+    const refundAmount = Math.max(
+      0,
+      Math.round((existing.estimatedTotal - deduction) * 100) / 100
+    );
+    const refNo = `DEMO-REF-${Math.floor(100000 + Math.random() * 899999)}`;
+    const reason = parsed.data.cancelReason?.trim() || "Cancelled by user (Demo)";
+
+    const createdRefund = await db.transactionRecord.create({
+      data: {
+        userId: user.id,
+        tripId: existing.id,
+        type: "REFUND",
+        refNo,
+        title: `Refund · ${existing.trainNo} ${existing.trainName} (${existing.travelClass})`,
+        subtitle: `${existing.boardingCode} → ${existing.toCode} · ${reason} · Deduction: ₹${deduction}`,
+        amount: refundAmount,
+        status: "PROCESSED_DEMO",
+        metaJson: JSON.stringify({
+          source: "CANCEL",
+          originalFare: existing.estimatedTotal,
+          deduction,
+          refundAmount,
+          reason,
+        }),
+      },
+    });
+    refundTransaction = {
+      ...createdRefund,
+      meta: {
+        source: "CANCEL",
+        originalFare: existing.estimatedTotal,
+        deduction,
+        refundAmount,
+        reason,
+      },
+    };
+  }
+
+  return NextResponse.json({
+    ok: true,
+    trip: {
+      ...updated,
+      passengers: (() => {
+        try {
+          return JSON.parse(updated.passengersJson);
+        } catch {
+          return [];
+        }
+      })(),
+    },
+    refundTransaction,
+  });
 }
 
 export async function DELETE(req: NextRequest) {

@@ -162,6 +162,23 @@ const SQLITE_BOOTSTRAP_STATEMENTS = [
   )`,
   `CREATE INDEX IF NOT EXISTS "SavedTrip_userId_idx" ON "SavedTrip"("userId")`,
   `CREATE INDEX IF NOT EXISTS "SavedTrip_userId_createdAt_idx" ON "SavedTrip"("userId", "createdAt")`,
+  `CREATE TABLE IF NOT EXISTS "TransactionRecord" (
+    "id" TEXT NOT NULL PRIMARY KEY,
+    "userId" TEXT NOT NULL,
+    "tripId" TEXT,
+    "type" TEXT NOT NULL,
+    "refNo" TEXT NOT NULL,
+    "title" TEXT NOT NULL,
+    "subtitle" TEXT NOT NULL DEFAULT '',
+    "amount" REAL NOT NULL DEFAULT 0,
+    "status" TEXT NOT NULL DEFAULT 'SUCCESS_DEMO',
+    "metaJson" TEXT NOT NULL DEFAULT '{}',
+    "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT "TransactionRecord_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User" ("id") ON DELETE CASCADE ON UPDATE CASCADE
+  )`,
+  `CREATE INDEX IF NOT EXISTS "TransactionRecord_userId_idx" ON "TransactionRecord"("userId")`,
+  `CREATE INDEX IF NOT EXISTS "TransactionRecord_userId_type_idx" ON "TransactionRecord"("userId", "type")`,
+  `CREATE INDEX IF NOT EXISTS "TransactionRecord_userId_createdAt_idx" ON "TransactionRecord"("userId", "createdAt")`,
 ];
 
 /* Idempotent schema guard for SQLite so a fresh or ephemeral container never

@@ -350,6 +350,39 @@ export function BookingFlowDrawer({
     );
   };
 
+  const handleSimulateFailedPay = async () => {
+    if (!train || !cls || !fare) return;
+    setSubmitting(true);
+    const failRef = `DEMO-FAIL-${Math.floor(100000 + Math.random() * 899999)}`;
+    let logged = false;
+    if (user) {
+      try {
+        const res = await fetch("/api/transactions", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            type: "FAILED_PAYMENT",
+            refNo: failRef,
+            title: `${train.trainNo} · ${train.trainName} (${cls.code})`,
+            subtitle: `${boardingCode || train.from} → ${train.to} · ${journeyDate} · Payment timed out / declined (${paymentMode})`,
+            amount: fare.grandTotal,
+            status: "FAILED_DEMO",
+            meta: { paymentMode, quota: train.quota },
+          }),
+        });
+        logged = res.ok;
+      } catch {
+        logged = false;
+      }
+    }
+    setSubmitting(false);
+    toast.error(
+      logged
+        ? `Failed payment logged (${failRef}). View in Profile → Failed Transactions.`
+        : `Payment failed (${failRef}, demo). Log in to save in Profile → Failed Transactions.`
+    );
+  };
+
   const copyText = async (val: string, key: string, msg: string) => {
     try {
       await navigator.clipboard.writeText(val);
@@ -847,6 +880,17 @@ export function BookingFlowDrawer({
                       Simulated {paymentMode} demo payment — no real card number or password collected.
                     </div>
                   )}
+
+                  <div className="text-center">
+                    <button
+                      type="button"
+                      disabled={submitting}
+                      onClick={handleSimulateFailedPay}
+                      className="text-[12px] font-semibold text-danger underline-offset-2 hover:underline disabled:opacity-60"
+                    >
+                      Simulate Failed Payment (adds to Failed Transactions)
+                    </button>
+                  </div>
                 </div>
               )}
 

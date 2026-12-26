@@ -453,13 +453,21 @@ export function TrainExplorer({
               <span
                 className={cn(
                   "size-1.5 rounded-full",
-                  data?.dataSource === "demo" ? "bg-amber-300" : "bg-emerald-300"
+                  error
+                    ? "bg-rose-300"
+                    : data?.dataSource === "demo"
+                      ? "bg-amber-300"
+                      : data
+                        ? "bg-emerald-300"
+                        : "bg-white/70"
                 )}
                 aria-hidden="true"
               />
-              {data?.sourceSummary
-                ? data.sourceSummary
-                : "Live RailRadar + irctc.dev APIs connected"}
+              {error
+                ? "Live API unavailable"
+                : data?.sourceSummary
+                  ? data.sourceSummary
+                  : "Connecting to live railway APIs…"}
             </span>
           </div>
           <p className="mt-1 text-[12.5px] text-white/80">

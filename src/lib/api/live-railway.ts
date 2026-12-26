@@ -18,7 +18,7 @@ function getKeys(envName: string): string[] {
   const raw = process.env[envName] ?? "";
   return raw
     .split(",")
-    .map((k) => k.trim())
+    .map((k) => k.trim().replace(/^["']+|["']+$/g, ""))
     .filter(Boolean);
 }
 

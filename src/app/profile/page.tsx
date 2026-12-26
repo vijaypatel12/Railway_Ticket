@@ -361,8 +361,19 @@ export default function ProfilePage() {
                                 Split Itinerary (2 legs)
                               </span>
                             )}
-                            <span className="rounded-full bg-secondary px-2 py-0.5 text-[10.5px] font-semibold text-secondary-foreground">
-                              {trip.status === "REDIRECTED_TO_IRCTC" ? "Sent to IRCTC" : "Planned"}
+                            <span
+                              className={cn(
+                                "rounded-full px-2 py-0.5 text-[10.5px] font-semibold",
+                                trip.status === "DEMO_BOOKED"
+                                  ? "bg-warning/15 text-warning"
+                                  : "bg-secondary text-secondary-foreground"
+                              )}
+                            >
+                              {trip.status === "DEMO_BOOKED"
+                                ? "Demo Ticket (Sample Only)"
+                                : trip.status === "REDIRECTED_TO_IRCTC"
+                                  ? "Sent to IRCTC"
+                                  : "Planned"}
                             </span>
                           </div>
                           <p className="mt-1 text-[12.5px] text-muted-foreground">

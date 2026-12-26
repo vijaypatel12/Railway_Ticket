@@ -36,12 +36,14 @@ const CreateTripSchema = z.object({
   insuranceOpted: z.boolean().default(false),
   estimatedTotal: z.number().nonnegative(),
   gstTotal: z.number().nonnegative().default(0),
-  status: z.enum(["PLANNED", "REDIRECTED_TO_IRCTC", "ARCHIVED"]).default("PLANNED"),
+  status: z
+    .enum(["PLANNED", "DEMO_BOOKED", "REDIRECTED_TO_IRCTC", "ARCHIVED"])
+    .default("PLANNED"),
 });
 
 const PatchTripSchema = z.object({
   id: z.string().trim().min(1),
-  status: z.enum(["PLANNED", "REDIRECTED_TO_IRCTC", "ARCHIVED"]),
+  status: z.enum(["PLANNED", "DEMO_BOOKED", "REDIRECTED_TO_IRCTC", "ARCHIVED"]),
 });
 
 export async function GET() {

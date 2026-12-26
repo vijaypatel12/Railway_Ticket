@@ -15,11 +15,22 @@ const RAILRADAR_BASE = "https://api.railradar.in/v1";
 const IRCTC_BASE = "https://api.irctc.dev/api/v1";
 
 function getKeys(envName: string): string[] {
-  const raw = process.env[envName] ?? "";
+  let raw = process.env[envName] ?? "";
+  // Tolerate the common lowercase-'l' typo (RAIlRADAR_API_KEY) if exact key is unset
+  if (!raw && envName === "RAILRADAR_API_KEY") {
+    raw = process.env.RAIlRADAR_API_KEY ?? "";
+  }
   return raw
     .split(",")
     .map((k) => k.trim().replace(/^["']+|["']+$/g, ""))
     .filter(Boolean);
+}
+
+export function getConfiguredKeyCounts(): { irctc: number; railradar: number } {
+  return {
+    irctc: getKeys("IRCTC_API_KEY").length,
+    railradar: getKeys("RAILRADAR_API_KEY").length,
+  };
 }
 
 /* ---- Tiny in-memory TTL cache ------------------------------------------- */

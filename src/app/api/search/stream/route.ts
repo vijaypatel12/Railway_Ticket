@@ -6,6 +6,7 @@ import {
   type TraceStep,
 } from "@/lib/api/train-backend";
 import { runLiveSplitAgent } from "@/lib/api/live-split-agent";
+import { getConfiguredKeyCounts } from "@/lib/api/live-railway";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -78,15 +79,22 @@ export async function GET(req: NextRequest) {
       if (live) {
         return eventStream(live.trace, req);
       }
+      const counts = getConfiguredKeyCounts();
+      const missing: string[] = [];
+      if (counts.irctc === 0) missing.push("IRCTC_API_KEY");
+      if (counts.railradar === 0) missing.push("RAILRADAR_API_KEY");
+      const msg =
+        missing.length > 0
+          ? `Missing server environment variable(s): ${missing.join(", ")}. Check exact ALL-CAPS spelling in your Render Environment settings.`
+          : "Could not load the live route schedule or seat availability for this train right now. Please retry in a moment.";
       return eventStream(
         [
           {
             at: 0,
             name: "error",
             data: {
-              code: "LIVE_API_NOT_CONFIGURED",
-              message:
-                "Live railway APIs are not available right now. Please configure IRCTC_API_KEY and RAILRADAR_API_KEY on the server and try again.",
+              code: missing.length > 0 ? "LIVE_API_NOT_CONFIGURED" : "UPSTREAM_UNAVAILABLE",
+              message: msg,
             },
           },
         ],

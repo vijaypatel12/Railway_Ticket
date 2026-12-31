@@ -257,8 +257,10 @@ export function RoutesGallery({ onRunPreset }: { onRunPreset: (presetId: string)
                 reduced ? { duration: 0 } : { type: "spring", stiffness: 200, damping: 26, delay: i * 0.07 }
               }
               className={cn(
-                "flex flex-col rounded-[22px] border bg-card/70 p-4 backdrop-blur transition duration-300 hover:-translate-y-0.5 hover:border-border hover:shadow-md hover:shadow-ink/15 sm:p-5",
-                route.honest ? "border-warning/40 bg-warning/5" : "border-border/70"
+                "group flex flex-col rounded-[22px] border bg-card/75 p-4 backdrop-blur transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_18px_40px_-20px_rgba(10,26,42,0.28)] sm:p-5",
+                route.honest
+                  ? "border-warning/40 bg-warning/5 hover:border-warning/65"
+                  : "border-border/75 hover:border-primary/40"
               )}
             >
               {route.honest ? (
@@ -331,14 +333,14 @@ export function RoutesGallery({ onRunPreset }: { onRunPreset: (presetId: string)
                 <p className="mt-2.5 text-[11px] leading-snug text-muted-foreground/75">{route.footnote}</p>
               ) : null}
 
-              <div className="mt-auto pt-4">
+              <div className="mt-auto border-t border-dashed border-border/75 pt-4">
                 <button
                   type="button"
                   onClick={() => onRunPreset(route.id)}
-                  className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-border bg-secondary/60 px-4 py-2.5 text-[13px] font-semibold text-foreground transition-colors hover:bg-secondary"
+                  className="cta-sheen flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-border bg-secondary/65 px-4 py-2.5 text-[13px] font-semibold text-foreground transition-colors hover:border-primary/35 hover:bg-primary hover:text-primary-foreground"
                 >
                   Run this search
-                  <ArrowRight className="size-4" aria-hidden="true" />
+                  <ArrowRight className="size-4 transition-transform duration-200 group-hover:translate-x-0.5" aria-hidden="true" />
                 </button>
               </div>
             </motion.article>

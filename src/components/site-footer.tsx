@@ -1,11 +1,14 @@
 "use client";
 
 import Link from "next/link";
+import { useAuthModal } from "@/features/auth/auth-modal-provider";
 import { LogoMark } from "./site-header";
 
 export function SiteFooter() {
+  const { openAuthModal } = useAuthModal();
+
   return (
-    <footer className="mt-auto border-t border-border/60 bg-card/40">
+    <footer className="mt-auto border-t border-border/60 bg-card/45">
       <div className="mx-auto w-full max-w-7xl px-4 py-10 pb-[max(2.5rem,env(safe-area-inset-bottom))] sm:px-6">
         <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr]">
           <div className="max-w-xl">
@@ -50,12 +53,20 @@ export function SiteFooter() {
             >
               Book on Official IRCTC ↗
             </a>
-            <Link href="/login" className="text-muted-foreground transition-colors hover:text-foreground">
+            <button
+              type="button"
+              onClick={() => openAuthModal("login")}
+              className="w-fit text-left text-muted-foreground transition-colors hover:text-foreground"
+            >
               Login
-            </Link>
-            <Link href="/signup" className="text-muted-foreground transition-colors hover:text-foreground">
+            </button>
+            <button
+              type="button"
+              onClick={() => openAuthModal("signup")}
+              className="w-fit text-left text-muted-foreground transition-colors hover:text-foreground"
+            >
               Create Account
-            </Link>
+            </button>
           </nav>
         </div>
 

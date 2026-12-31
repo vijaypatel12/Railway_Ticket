@@ -67,7 +67,11 @@ function DotsCentrepiece() {
                   : { opacity: 0.14, scale: 1, backgroundColor: "var(--muted-foreground)" },
               }}
               transition={reduced ? { duration: 0 } : { duration: 0.7, delay: 0.15 + (i % 12) * 0.02 }}
-              className="size-[7px] rounded-[2px] bg-muted-foreground sm:size-2"
+              className={
+                glow
+                  ? "dot-breathe size-[7px] rounded-[2px] bg-muted-foreground sm:size-2"
+                  : "size-[7px] rounded-[2px] bg-muted-foreground sm:size-2"
+              }
               style={{ backgroundColor: "var(--muted-foreground)" }}
             />
           );
@@ -125,10 +129,10 @@ export function HowItWorks() {
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true, margin: "-70px" }}
               transition={{ type: "spring", stiffness: 200, damping: 26, delay: i * 0.05 }}
-              className="rounded-[20px] border border-border/70 bg-card/70 p-4 backdrop-blur sm:p-5"
+              className="group rounded-[20px] border border-border/75 bg-card/75 p-4 backdrop-blur transition-all duration-300 hover:-translate-y-0.5 hover:border-primary/35 hover:shadow-sm sm:p-5"
             >
               <div className="flex items-center gap-3">
-                <span className="grid size-9 shrink-0 place-items-center rounded-xl border border-border bg-secondary/50 text-primary">
+                <span className="grid size-9 shrink-0 place-items-center rounded-xl border border-border bg-secondary/50 text-primary transition-transform duration-300 group-hover:scale-105 group-hover:bg-accent">
                   <s.icon className="size-4.5" aria-hidden="true" />
                 </span>
                 <h3 className="font-display text-[15.5px] font-semibold tracking-tight">

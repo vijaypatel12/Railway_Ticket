@@ -1,27 +1,61 @@
 "use client";
 
-import { motion, useReducedMotion } from "framer-motion";
+import { useEffect, useRef, useState } from "react";
+import { motion, useInView, useReducedMotion } from "framer-motion";
 import { cn } from "@/lib/utils";
 
-/* Compact metric strip that sits right under the search area. Figures are the
-   real ones from the mock engine's BPL→CSMT scenario (118 naive stops → 5 live
-   calls ≈ 96% fewer), so the strip never overstates what the agent does. */
+interface Metric {
+  num: number;
+  suffix?: string;
+  label: string;
+  accent?: boolean;
+}
 
-const METRICS: { value: string; label: string; accent?: boolean }[] = [
-  { value: "96%", label: "fewer availability calls than naive probing", accent: true },
-  { value: "118", label: "downstream stops read in a single pass" },
-  { value: "0", label: "bookings taken — search and compare only" },
-  { value: "1", label: "train, end to end — you never change trains" },
+const METRICS: Metric[] = [
+  { num: 96, suffix: "%", label: "fewer availability calls than naive probing", accent: true },
+  { num: 118, label: "downstream stops read in a single pass" },
+  { num: 0, label: "forced bookings — search and compare freely" },
+  { num: 1, label: "train, end to end — you never change trains" },
 ];
 
-/* Cell borders: mobile is a 2×2 grid (divider after row 1, between columns);
-   sm and up is a single row of 4 (dividers between columns only). */
 const CELL_BORDERS = [
   "border-b border-r sm:border-b-0",
   "border-b sm:border-b-0 sm:border-r",
   "border-r",
   "",
 ];
+
+function CountUp({ target, suffix = "" }: { target: number; suffix?: string }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const inView = useInView(ref, { once: true, margin: "-40px" });
+  const reduced = useReducedMotion();
+  const [val, setVal] = useState(0);
+
+  useEffect(() => {
+    if (!inView || reduced || target === 0) return;
+    let raf = 0;
+    const duration = 900;
+    const start = performance.now();
+    const tick = (now: number) => {
+      const t = Math.min(1, (now - start) / duration);
+      // easeOutCubic
+      const eased = 1 - Math.pow(1 - t, 3);
+      setVal(Math.round(eased * target));
+      if (t < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [inView, reduced, target]);
+
+  const display = reduced || target === 0 ? target : val;
+
+  return (
+    <span ref={ref}>
+      {display}
+      {suffix}
+    </span>
+  );
+}
 
 export function StatsBand() {
   const reduced = useReducedMotion();
@@ -33,17 +67,22 @@ export function StatsBand() {
       style={{ contentVisibility: "auto", containIntrinsicSize: "300px" }}
     >
       <motion.div
-        initial={{ opacity: 0, y: 14 }}
+        initial={{ opacity: 0, y: 16 }}
         whileInView={{ opacity: 1, y: 0 }}
         viewport={{ once: true, margin: "-60px" }}
         transition={reduced ? { duration: 0 } : { type: "spring", stiffness: 200, damping: 26 }}
-        className="rounded-[22px] border border-border/70 bg-card/70 px-4 py-4 backdrop-blur sm:px-6"
+        className="overflow-hidden rounded-[22px] border border-border/75 bg-card/75 px-4 py-4 shadow-sm backdrop-blur sm:px-6"
       >
         <div className="grid grid-cols-2 sm:grid-cols-4">
           {METRICS.map((m, i) => (
-            <div
+            <motion.div
               key={m.label}
-              className={cn("border-border/60 px-2.5 py-2.5 sm:px-4 sm:py-3", CELL_BORDERS[i])}
+              whileHover={reduced ? undefined : { y: -2 }}
+              transition={{ type: "spring", stiffness: 320, damping: 24 }}
+              className={cn(
+                "rounded-xl border-border/60 px-2.5 py-2.5 transition-colors hover:bg-secondary/35 sm:px-4 sm:py-3",
+                CELL_BORDERS[i]
+              )}
             >
               <p
                 className={cn(
@@ -51,10 +90,10 @@ export function StatsBand() {
                   m.accent ? "text-success" : "text-foreground"
                 )}
               >
-                {m.value}
+                <CountUp target={m.num} suffix={m.suffix} />
               </p>
               <p className="mt-1 text-[11.5px] leading-snug text-muted-foreground">{m.label}</p>
-            </div>
+            </motion.div>
           ))}
         </div>
 

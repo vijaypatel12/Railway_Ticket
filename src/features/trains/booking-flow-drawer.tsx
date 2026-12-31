@@ -35,6 +35,7 @@ import {
   type PaymentMode,
 } from "@/lib/booking";
 import { useAuth } from "@/features/auth/use-auth";
+import { useAuthModal } from "@/features/auth/auth-modal-provider";
 import type { ClassFareDetail, TrainSearchEntry } from "@/lib/train-catalog";
 import type { SplitOption } from "@/lib/types";
 
@@ -85,6 +86,7 @@ export function BookingFlowDrawer({
   onClose: () => void;
 }) {
   const { user } = useAuth();
+  const { openAuthModal } = useAuthModal();
   const defaultClsCode =
     (initialClassCode && train?.classes.some((c) => c.code === initialClassCode)
       ? initialClassCode
@@ -862,8 +864,8 @@ export function BookingFlowDrawer({
                       </p>
                       <div className="mx-auto mt-3 max-w-[260px] overflow-hidden rounded-2xl border border-border bg-white p-2 shadow-sm">
                         <img
-                          src="/payment-qr.jpg"
-                          alt="PhonePe QR code"
+                          src="/payment-qr.jpg?v=2"
+                          alt="PhonePe QR code - Vijay Patel"
                           className="h-auto w-full rounded-xl object-contain"
                         />
                       </div>
@@ -909,7 +911,17 @@ export function BookingFlowDrawer({
                     </p>
                     <p className="text-[11.5px] text-muted-foreground">
                       {demoTicket.bookedAt} ·{" "}
-                      {demoTicket.savedToDb ? "Saved to your Profile / Dashboard ✓" : "Sign in to save in Profile"}
+                      {demoTicket.savedToDb ? (
+                        "Saved to your Profile / Dashboard ✓"
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => openAuthModal("login")}
+                          className="font-semibold text-primary underline underline-offset-2 hover:brightness-110"
+                        >
+                          Sign in to save in Profile
+                        </button>
+                      )}
                     </p>
                   </div>
 

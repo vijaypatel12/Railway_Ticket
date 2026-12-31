@@ -92,7 +92,7 @@ export function Faq() {
           <ShieldCheck className="size-3.5 shrink-0 text-primary/75" aria-hidden="true" />
           <Eye className="size-3.5 shrink-0 text-primary/75" aria-hidden="true" />
           <Gauge className="size-3.5 shrink-0 text-primary/75" aria-hidden="true" />
-          <span>Read-only data · no accounts · no payments · honest empty states</span>
+          <span>Read-only live data · optional saved account · honest empty states</span>
         </p>
       </div>
     </section>

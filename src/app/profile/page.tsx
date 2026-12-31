@@ -32,6 +32,7 @@ import {
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { useAuth } from "@/features/auth/use-auth";
+import { useAuthModal } from "@/features/auth/auth-modal-provider";
 import { fmtDate, getInitials } from "@/lib/format";
 import { fmtRupeesExact, type BerthPreference, type Gender } from "@/lib/booking";
 import { cn } from "@/lib/utils";
@@ -195,6 +196,7 @@ function statusBadge(status: string): { label: string; className: string } {
 export default function ProfilePage() {
   const router = useRouter();
   const { user, loading: authLoading, logout } = useAuth();
+  const { openAuthModal } = useAuthModal();
   const [tab, setTab] = useState<DashboardTab>("transactions");
   const [activeSection, setActiveSection] = useState<TxnSection>("bookings");
   const [mobileSectionOpen, setMobileSectionOpen] = useState(false);
@@ -1034,18 +1036,20 @@ export default function ProfilePage() {
               Tickets, TDR History &amp; Ticket Refund History.
             </p>
             <div className="mt-5 flex flex-wrap justify-center gap-2.5">
-              <Link
-                href="/login"
-                className="inline-flex h-10 items-center rounded-xl bg-primary px-5 text-[13.5px] font-semibold text-primary-foreground hover:brightness-110"
+              <button
+                type="button"
+                onClick={() => openAuthModal("login")}
+                className="cta-sheen inline-flex h-10 items-center rounded-xl bg-primary px-5 text-[13.5px] font-semibold text-primary-foreground shadow-[0_10px_24px_-10px_var(--primary)] hover:brightness-110"
               >
                 Login
-              </Link>
-              <Link
-                href="/signup"
-                className="inline-flex h-10 items-center rounded-xl border border-border bg-card px-5 text-[13.5px] font-semibold hover:bg-secondary/60"
+              </button>
+              <button
+                type="button"
+                onClick={() => openAuthModal("signup")}
+                className="inline-flex h-10 items-center rounded-xl border border-border bg-card px-5 text-[13.5px] font-semibold transition-colors hover:bg-secondary/60"
               >
                 Create Account
-              </Link>
+              </button>
             </div>
           </div>
         ) : (

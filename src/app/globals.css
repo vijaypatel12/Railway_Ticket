@@ -275,6 +275,52 @@
   .dot-breathe {
     animation: dot-breathe 1.8s ease-in-out infinite;
   }
+
+  /* Diagonal sheen sweep across primary CTAs on hover */
+  .cta-sheen {
+    position: relative;
+    overflow: hidden;
+  }
+  .cta-sheen::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    transform: translateX(-120%) skewX(-18deg);
+    background: linear-gradient(
+      90deg,
+      transparent 0%,
+      rgba(255, 255, 255, 0.24) 50%,
+      transparent 100%
+    );
+    transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+    pointer-events: none;
+  }
+  .cta-sheen:hover::after {
+    transform: translateX(120%) skewX(-18deg);
+  }
+
+  /* Subtle architectural rail-grid texture behind key hero sections */
+  .grid-mesh-subtle {
+    background-image:
+      linear-gradient(to right, color-mix(in srgb, var(--foreground) 5%, transparent) 1px, transparent 1px),
+      linear-gradient(to bottom, color-mix(in srgb, var(--foreground) 5%, transparent) 1px, transparent 1px);
+    background-size: 38px 38px;
+    mask-image: radial-gradient(ellipse 68% 60% at 50% 42%, black 22%, transparent 80%);
+    -webkit-mask-image: radial-gradient(ellipse 68% 60% at 50% 42%, black 22%, transparent 80%);
+  }
+
+  @keyframes float-gentle {
+    0%,
+    100% {
+      transform: translateY(0px);
+    }
+    50% {
+      transform: translateY(-4px);
+    }
+  }
+  .float-gentle {
+    animation: float-gentle 4.5s ease-in-out infinite;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -294,9 +340,13 @@
   }
   .pulse-ring,
   .shimmer,
-  .dot-breathe {
+  .dot-breathe,
+  .float-gentle {
     animation: none;
     opacity: 0.5;
+  }
+  .cta-sheen::after {
+    display: none;
   }
 }
 
